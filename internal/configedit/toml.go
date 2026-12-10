@@ -201,6 +201,52 @@ func TOMLKeys(src, fragment []byte, paths []string) ([]byte, error) {
 	return checkTOML(src)
 }
 
+// Palettes returns every [palettes.<name>] table in a Starship config as
+// name/value entries. Non-string values are skipped.
+func Palettes(src []byte) (map[string]map[string]string, error) {
+	var doc map[string]any
+	if err := toml.Unmarshal(src, &doc); err != nil {
+		return nil, fmt.Errorf("configedit: %w", err)
+	}
+	raw, _ := doc["palettes"].(map[string]any)
+	out := make(map[string]map[string]string, len(raw))
+	for name, v := range raw {
+		table, _ := v.(map[string]any)
+		entries := make(map[string]string, len(table))
+		for k, value := range table {
+			if s, ok := value.(string); ok {
+				entries[k] = s
+			}
+		}
+		out[name] = entries
+	}
+	return out, nil
+}
+
+// ActivePalette returns the name/value entries of the palette a Starship
+// config selects: the table its top-level palette key names, or
+// palettes.pult when there is no such key or the config already selects
+// Pult's palette (so colours preserved by an earlier apply survive the
+// next one). A config with neither gives an empty map.
+func ActivePalette(src []byte) (map[string]string, error) {
+	var doc map[string]any
+	if err := toml.Unmarshal(src, &doc); err != nil {
+		return nil, fmt.Errorf("configedit: %w", err)
+	}
+	name, _ := doc["palette"].(string)
+	if name == "" {
+		name = "pult"
+	}
+	palettes, err := Palettes(src)
+	if err != nil {
+		return nil, err
+	}
+	if table, ok := palettes[name]; ok {
+		return table, nil
+	}
+	return map[string]string{}, nil
+}
+
 // TOMLAppend adds value as a string to the array at key, unless it or one
 // of its aliases (other spellings of the same path, such as "~/...") is
 // already there. A missing key is created as a one-element array.

@@ -684,6 +684,72 @@ func TestITerm2(t *testing.T) {
 	}
 }
 
+// TestStarshipCustomPaletteNames: a config whose format uses colour names
+// from its own palette (color_bg3 and friends) keeps those names in
+// palettes.pult, with their old values, instead of losing every style
+// that referenced them. A second apply changes nothing, and uninstall
+// restores the file.
+func TestStarshipCustomPaletteNames(t *testing.T) {
+	src := "palette = \"mine\"\nformat = \"[x](fg:color_bg3)\"\n\n[palettes.mine]\ncolor_bg3 = \"#45475a\"\ncolor_fg1 = \"#cdd6f4\"\nred = \"#000000\"\n"
+	w := newWorld(t, map[string]string{".config/starship.toml": src})
+	plan, err := Prepare(w.opts, mocha(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Execute(w.opts, plan); err != nil {
+		t.Fatal(err)
+	}
+	got := w.read(".config/starship.toml")
+	for _, want := range []string{
+		"palette = \"pult\"",
+		"color_bg3 = \"#45475a\"",
+		"color_fg1 = \"#cdd6f4\"",
+		"[palettes.mine]",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("starship config missing %q:\n%s", want, got)
+		}
+	}
+	if !strings.Contains(got, "\nred = \"#f38ba8\"") {
+		t.Errorf("red did not take the theme's value in palettes.pult:\n%s", got)
+	}
+	plan2, err := Prepare(w.opts, mocha(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, ap := range plan2.Apps {
+		if ap.ID == "starship" && len(ap.Edits) != 0 {
+			t.Errorf("second apply edits starship: %v", ap.Diffs)
+		}
+	}
+	if _, _, err := Uninstall(w.opts, false); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.read(".config/starship.toml"); got != src {
+		t.Errorf("after uninstall starship config = %q, want %q", got, src)
+	}
+}
+
+// TestPreserveStarshipColorsRecoversDormantNames: when an earlier apply
+// already switched palette to pult and orphaned custom names in another
+// palette table, the next apply brings them back into palettes.pult.
+func TestPreserveStarshipColorsRecoversDormantNames(t *testing.T) {
+	before := []byte("palette = \"pult\"\n\n[palettes.mine]\ncolor_bg3 = \"#45475a\"\n\n[palettes.pult]\nred = \"#f38ba8\"\n")
+	after := []byte("palette = \"pult\"\n\n[palettes.mine]\ncolor_bg3 = \"#45475a\"\n\n[palettes.pult]\nred = \"#ff0000\"\n")
+	got, err := preserveStarshipColors(before, after)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(got), "color_bg3 = \"#45475a\"") || strings.Count(string(got), "color_bg3") != 2 {
+		t.Errorf("recovered config:\n%s", got)
+	}
+	// Idempotent: preserving again changes nothing.
+	again, err := preserveStarshipColors(got, got)
+	if err != nil || string(again) != string(got) {
+		t.Errorf("second preserve changed the file (err %v):\n%s", err, again)
+	}
+}
+
 // TestTerminalApp: the profile file is written where the entry's comment
 // tells the user to import it from, and uninstall removes it.
 func TestTerminalApp(t *testing.T) {

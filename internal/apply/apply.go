@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -309,6 +310,9 @@ func (o Options) planEdits(ap *AppPlan, th Theme) error {
 		switch in.Format {
 		case "toml":
 			newCfg, err = configedit.TOMLKeys(cfg, rendered, in.Paths)
+			if err == nil && ap.ID == "starship" {
+				newCfg, err = preserveStarshipColors(cfg, newCfg)
+			}
 		case "yaml":
 			newCfg, err = configedit.YAMLKeys(cfg, rendered, in.Paths)
 		case "json", "jsonc":
@@ -366,6 +370,44 @@ func (o Options) planEdits(ap *AppPlan, th Theme) error {
 	}
 	ap.add(o.edit(ap, ap.Config, newCfg), original)
 	return nil
+}
+
+// preserveStarshipColors keeps custom colour names the config defines in
+// any of its palettes when Pult's palette does not define them. Starship
+// resolves a name only in the active palette, so dropping a custom name
+// (a config built on color_bg3, say) would leave every style using it
+// with no colour at all. The active palette's value wins when several
+// palettes define a name, which also recovers names an earlier apply
+// already orphaned in a dormant palette. A preserved name keeps its old
+// value: Pult cannot know which of its colours the name stood for.
+func preserveStarshipColors(before, after []byte) ([]byte, error) {
+	palettes, err := configedit.Palettes(before)
+	if err != nil {
+		return nil, err
+	}
+	active, err := configedit.ActivePalette(before)
+	if err != nil {
+		return nil, err
+	}
+	candidates := map[string]string{}
+	for _, name := range slices.Sorted(maps.Keys(palettes)) {
+		maps.Copy(candidates, palettes[name])
+	}
+	maps.Copy(candidates, active)
+	newPal, err := configedit.ActivePalette(after)
+	if err != nil {
+		return nil, err
+	}
+	missing := map[string]any{}
+	for name, value := range candidates {
+		if _, ok := newPal[name]; !ok {
+			missing["palettes.pult."+name] = value
+		}
+	}
+	if len(missing) == 0 {
+		return after, nil
+	}
+	return configedit.TOMLSet(after, missing)
 }
 
 func (ap *AppPlan) add(e changes.Edit, before []byte) {

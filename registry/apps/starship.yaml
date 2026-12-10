@@ -24,6 +24,9 @@ config:
 integrations:
   # The palette defines the 26 role names and overrides the ANSI color
   # names, so the default config and Catppuccin-style configs both follow it.
+  # Colour names a config defined in its previous palette but that this
+  # palette does not define are carried over with their old values, so
+  # styles using them keep their colour (see preserveStarshipColors).
   - method: keys
     format: toml
     template: starship/palette.toml.mustache

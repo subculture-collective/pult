@@ -1,9 +1,42 @@
 package configedit
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
+
+func TestActivePalette(t *testing.T) {
+	tests := []struct {
+		name string
+		src  string
+		want string
+	}{
+		{"selected palette", "palette = \"mine\"\n[palettes.mine]\ncolor_bg3 = \"#45475a\"\n[palettes.other]\nred = \"#ff0000\"\n", "color_bg3:#45475a"},
+		{"already pult", "palette = \"pult\"\n[palettes.pult]\ncolor_bg3 = \"#45475a\"\nred = \"#f38ba8\"\n", "color_bg3:#45475a,red:#f38ba8"},
+		{"no palette key falls back to pult", "[palettes.pult]\nred = \"#f38ba8\"\n", "red:#f38ba8"},
+		{"no palettes", "format = \"x\"\n", ""},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := ActivePalette([]byte(tc.src))
+			if err != nil {
+				t.Fatal(err)
+			}
+			parts := make([]string, 0, len(got))
+			for k, v := range got {
+				parts = append(parts, k+":"+v)
+			}
+			slices.Sort(parts)
+			if joined := strings.Join(parts, ","); joined != tc.want {
+				t.Errorf("ActivePalette = %q, want %q", joined, tc.want)
+			}
+		})
+	}
+	if _, err := ActivePalette([]byte("palette = [\n")); err == nil {
+		t.Error("unparsable config: want an error")
+	}
+}
 
 func TestTOMLSet(t *testing.T) {
 	tests := []struct {
