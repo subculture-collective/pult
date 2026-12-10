@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "theme": {"id": "soyuz", "name": "Soyuz", "author": "Onnwee", "license": "MIT", "appearance": "dark"},
+  "colors": {
+    "ansi0": "#11111b",
+    "ansi1": "#f38ba8",
+    "ansi2": "#a6e3a1",
+    "ansi3": "#f9e2af",
+    "ansi4": "#89b4fa",
+    "ansi5": "#f5c2e7",
+    "ansi6": "#89b4fa",
+    "ansi7": "#cdd6f4",
+    "ansi8": "#7f849c",
+    "ansi9": "#cba6f7",
+    "ansi10": "#f5e0dc",
+    "ansi11": "#fab387",
+    "ansi12": "#89b4fa",
+    "ansi13": "#cba6f7",
+    "ansi14": "#89b4fa",
+    "ansi15": "#cdd6f4",
+    "background": "#1e1e2e",
+    "foreground": "#cdd6f4"
+  }
+}

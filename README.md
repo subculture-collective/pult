@@ -31,6 +31,9 @@ Website and user docs: <https://pult.subcult.tv>
   it back.
 - **Profiles**: a TOML file that picks a theme, a set of apps and a terminal
   font.
+- **Homelab themes**: host-named palettes based on the effective Starship
+  colors on Almaz, NUC, Dozor, Kvant, Sputnik and Soyuz. They are included in
+  the default catalog, so `pult apply dozor` applies Dozor's palette.
 - **Palette files and export**: bring your own palette as JSON or TOML, print
   a theme's resolved palette, or render any Mustache template with it.
 

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"git.subcult.tv/subculture-collective/pult/internal/color"
 	"github.com/klauspost/compress/zstd"
 )
 
@@ -126,6 +127,45 @@ func TestBuildColors(t *testing.T) {
 		if len(r) != 1 || (tt.hex != "" && r[0][0] != tt.hex) || r[0][1] != tt.provenance {
 			t.Errorf("%s %s = %v, want %s %s", tt.theme, tt.role, r, tt.hex, tt.provenance)
 		}
+	}
+}
+
+func TestBuildHomelabTheme(t *testing.T) {
+	m := fixtureManifest
+	m.Sources = append(slices.Clone(m.Sources), Source{
+		ID: "homelab", URL: "local://pult/themes/homelab", Revision: "v1", Date: "2026-12-10T00:00:00Z",
+	})
+	var out bytes.Buffer
+	st, err := Build(m, "testdata/src", &out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db := openCatalogBytes(t, out.Bytes())
+	i, err := db.Info("dozor")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if i.Name != "Dozor" || i.Family != "homelab" || i.Author != "Onnwee" || i.License != "MIT" || !i.Bundled || i.Appearance != "dark" {
+		t.Errorf("homelab theme info = %+v", i)
+	}
+	p, err := db.Palette("dozor")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p[color.ANSI1].Hex() != "#ff5555" || p[color.Background].Hex() != "#1a1b23" {
+		t.Errorf("Dozor palette: ANSI1=%s background=%s", p[color.ANSI1].Hex(), p[color.Background].Hex())
+	}
+	if got := query(t, db.db, "SELECT provenance FROM colors WHERE theme_id = 'dozor' AND role = 'ansi1'"); len(got) != 1 || got[0][0] != "custom" {
+		t.Errorf("Dozor ANSI provenance = %v", got)
+	}
+	if got := query(t, db.db, "SELECT provenance FROM colors WHERE theme_id = 'dozor' AND role = 'mauve'"); len(got) != 1 || got[0][0] != "derived" {
+		t.Errorf("Dozor derived role provenance = %v", got)
+	}
+	if st.Themes != 15 || st.Bundled != 11 {
+		t.Errorf("stats = %+v, want 15 themes and 11 bundled", st)
+	}
+	if found, err := db.Search("homelab", nil, 20); err != nil || !slices.ContainsFunc(found, func(t Info) bool { return t.ID == "dozor" }) {
+		t.Errorf("search homelab = %v, err=%v", found, err)
 	}
 }
 
@@ -247,6 +287,25 @@ func TestFamilyAndSlug(t *testing.T) {
 			t.Errorf("slug(%q) = %q, want %q", name, got, want)
 		}
 	}
+}
+
+func openCatalogBytes(t *testing.T, compressed []byte) *DB {
+	t.Helper()
+	dec, err := zstd.NewReader(bytes.NewReader(compressed))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer dec.Close()
+	var raw bytes.Buffer
+	if _, err := raw.ReadFrom(dec); err != nil {
+		t.Fatal(err)
+	}
+	db, err := OpenBytes(raw.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	return db
 }
 
 func query(t *testing.T, db *sql.DB, q string, args ...any) [][]string {

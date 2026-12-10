@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "theme": {"id": "dozor", "name": "Dozor", "author": "Onnwee", "license": "MIT", "appearance": "dark"},
+  "colors": {
+    "ansi0": "#111018",
+    "ansi1": "#ff5555",
+    "ansi2": "#86d9a0",
+    "ansi3": "#f1fa8c",
+    "ansi4": "#5f7ede",
+    "ansi5": "#e49df8",
+    "ansi6": "#8be9fd",
+    "ansi7": "#f8f8f2",
+    "ansi8": "#8b8fa7",
+    "ansi9": "#ff79c6",
+    "ansi10": "#b5efc4",
+    "ansi11": "#ffb86c",
+    "ansi12": "#5f7ede",
+    "ansi13": "#bd93f9",
+    "ansi14": "#8be9fd",
+    "ansi15": "#f8f8f2",
+    "background": "#1a1b23",
+    "foreground": "#f8f8f2"
+  }
+}

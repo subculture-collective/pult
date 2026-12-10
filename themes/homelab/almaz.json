@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "theme": {"id": "almaz", "name": "Almaz", "author": "Onnwee", "license": "MIT", "appearance": "dark"},
+  "colors": {
+    "ansi0": "#070a12",
+    "ansi1": "#ff757f",
+    "ansi2": "#c3e88d",
+    "ansi3": "#ffc777",
+    "ansi4": "#82aaff",
+    "ansi5": "#fca7ea",
+    "ansi6": "#86e1fc",
+    "ansi7": "#c8d3f5",
+    "ansi8": "#6f7f9f",
+    "ansi9": "#ff9ed2",
+    "ansi10": "#ffc777",
+    "ansi11": "#ff966c",
+    "ansi12": "#82aaff",
+    "ansi13": "#c099ff",
+    "ansi14": "#86e1fc",
+    "ansi15": "#c8d3f5",
+    "background": "#0d111c",
+    "foreground": "#c8d3f5"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "theme": {"id": "kvant", "name": "Kvant", "author": "Onnwee", "license": "MIT", "appearance": "dark"},
+  "colors": {
+    "ansi0": "#0B0810",
+    "ansi1": "#FF4055",
+    "ansi2": "#75C936",
+    "ansi3": "#F6D447",
+    "ansi4": "#5577CC",
+    "ansi5": "#A855D4",
+    "ansi6": "#4FD6C8",
+    "ansi7": "#E8E1EF",
+    "ansi8": "#665577",
+    "ansi9": "#C4B5FD",
+    "ansi10": "#A8FF3E",
+    "ansi11": "#F28C28",
+    "ansi12": "#5577CC",
+    "ansi13": "#A78BFA",
+    "ansi14": "#4FD6C8",
+    "ansi15": "#E8E1EF",
+    "background": "#120D18",
+    "foreground": "#E8E1EF"
+  }
+}

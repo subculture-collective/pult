@@ -1,10 +1,10 @@
 # Catalog schema (v1)
 
-The catalog is a SQLite database built in CI from upstream theme sources. It ships zstd-compressed inside the signed data bundle together with the registry and templates.
+The catalog is a SQLite database built in CI from pinned upstream theme sources and Pult's local homelab palettes. It ships zstd-compressed inside the signed data bundle together with the registry and templates.
 
 ## Sources
 
-`cmd/catalog-build` reads the sources pinned in [`catalog/sources.json`](../../catalog/sources.json): repository URL, commit, commit date, and the paths it needs.
+`cmd/catalog-build` reads the sources in [`catalog/sources.json`](../../catalog/sources.json). Upstream sources pin a repository commit, commit date and sparse-checkout paths. The `homelab` source is local to this repository; the builder stages its palette files from `local_path` and does not clone it.
 
 | Source ID | Repository | Input | Licence recorded |
 |---|---|---|---|
@@ -14,8 +14,9 @@ The catalog is a SQLite database built in CI from upstream theme sources. It shi
 | `tinted` | [tinted-theming/schemes](https://github.com/tinted-theming/schemes) | `base16/`, `base24/` YAML: 362 and 243 schemes; a scheme in both is read from `base24/` | MIT, the repository licence |
 | `mbadolato` | [mbadolato/iTerm2-Color-Schemes](https://github.com/mbadolato/iTerm2-Color-Schemes) | `ghostty/`, generated for 907 of the 912 schemes; `licenses.yml` per scheme | per scheme; no entry means `unknown` |
 | `gogh` | [Gogh-Co/Gogh](https://github.com/Gogh-Co/Gogh) | `themes/*.yml`: 1,251 themes | MIT OR Apache-2.0, the repository licence |
+| `homelab` | [Pult host palettes](../../themes/homelab/) | Local `*.json` palette files, staged by `cmd/catalog-build` | MIT |
 
-Counts were taken on 2026-11-06. The 2021 `PatrickFanella/Terminal-Color-Schemes` fork is not used. Dracula's ~500 port repositories are not imported yet: listing them needs the GitHub API, and M1 only needs the ports in the registry entries.
+Upstream counts were taken on 2026-11-06. The homelab source adds the host-named palettes listed in its README. The 2021 `PatrickFanella/Terminal-Color-Schemes` fork is not used. Dracula's ~500 port repositories are not imported yet: listing them needs the GitHub API, and M1 only needs the ports in the registry entries.
 
 ### Licences
 
@@ -44,10 +45,10 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 -- schema_version, built_at (latest source commit date, UTC)
 
 CREATE TABLE sources (
-  id TEXT PRIMARY KEY,          -- 'catppuccin', 'catppuccin-ports', 'dracula', 'tinted', 'mbadolato', 'gogh'
+  id TEXT PRIMARY KEY,          -- source ID, including 'homelab'
   url TEXT NOT NULL,
-  revision TEXT NOT NULL,       -- upstream commit
-  fetched_at TEXT NOT NULL      -- commit date of revision, so builds are reproducible
+  revision TEXT NOT NULL,       -- upstream commit or local source version
+  fetched_at TEXT NOT NULL      -- date pinned in the manifest
 );
 
 CREATE TABLE themes (
@@ -68,7 +69,7 @@ CREATE TABLE colors (
   theme_id TEXT NOT NULL REFERENCES themes(id),
   role TEXT NOT NULL,           -- 26 roles, ansi0..ansi15, background, foreground, cursor, selection_bg, selection_fg
   hex TEXT NOT NULL,
-  provenance TEXT NOT NULL,     -- 'official' (as the source gives it) | 'port' | 'base24' (mapped from Base16/Base24 slots) | 'derived'
+  provenance TEXT NOT NULL,     -- 'official' | 'port' | 'base24' | 'custom' (local palette) | 'derived'
   PRIMARY KEY (theme_id, role)
 );
 
@@ -118,9 +119,9 @@ Similarity search computes distances over `vectors` in Go. A few thousand themes
 - **Appearance.** `light` if the background's OKLab lightness is at least 0.5, else `dark`.
 - **Relations.** `duplicate` points a copy at the first theme with the same `content_hash`. Within one source, themes whose names differ only by the words "dark" and "light" form a family (`solarized` from "Solarized Dark"); every pair in a family is a `variant`, and pairs of different appearance are also `light-dark`. Catppuccin and Dracula are one family each.
 - **Unknown-licence themes** have a `themes` row, appearance tag and FTS row, but no colors, attributes or vector.
-- **Reproducibility.** Rows are inserted in sorted order, the database is vacuumed, and zstd runs single-threaded at a fixed level. Attributes are rounded to six decimals. Two builds from the same source revisions produce the same file on the same architecture; on 2026-11-06 the pinned sources gave sha256 `c05372aa5f627d8875d6be499babe73abe30afa909b3557f9d520b356e1c4cc3` (2,671 themes: 1,810 bundled, 861 listed, 28 nonfree left out).
+- **Reproducibility.** Rows are inserted in sorted order, the database is vacuumed, and zstd runs single-threaded at a fixed level. Attributes are rounded to six decimals. Two builds from the same source files produce the same file on the same architecture. On 2026-11-06 the pinned upstream sources gave sha256 `c05372aa5f627d8875d6be499babe73abe30afa909b3557f9d520b356e1c4cc3` (2,671 themes: 1,810 bundled, 861 listed, 28 nonfree left out). Adding the six host palettes produced sha256 `b0b8aab4a4125509e9980ad17acf935fdf7c34b3d9992188c6afd27353bb72d8` on 2026-12-10 (2,677 themes: 1,816 bundled, 861 listed, 28 nonfree left out).
 
-Run `make catalog` to fetch the pinned sources into `.cache/catalog-src` and build `.cache/catalog.db.zst`.
+Run `make catalog` to fetch the pinned upstream sources into `.cache/catalog-src`, stage the local palettes, and build `.cache/catalog.db.zst`.
 
 ### Attributes
 

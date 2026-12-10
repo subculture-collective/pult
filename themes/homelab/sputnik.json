@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "theme": {"id": "sputnik", "name": "Sputnik", "author": "Onnwee", "license": "MIT", "appearance": "dark"},
+  "colors": {
+    "ansi0": "#0B0812",
+    "ansi1": "#FF4055",
+    "ansi2": "#00D474",
+    "ansi3": "#F6D447",
+    "ansi4": "#5577CC",
+    "ansi5": "#A855D4",
+    "ansi6": "#4FD6C8",
+    "ansi7": "#F0ECE4",
+    "ansi8": "#5E5570",
+    "ansi9": "#C4B5FD",
+    "ansi10": "#5CFFAE",
+    "ansi11": "#F28C28",
+    "ansi12": "#5577CC",
+    "ansi13": "#A78BFA",
+    "ansi14": "#4FD6C8",
+    "ansi15": "#F0ECE4",
+    "background": "#100B19",
+    "foreground": "#F0ECE4"
+  }
+}

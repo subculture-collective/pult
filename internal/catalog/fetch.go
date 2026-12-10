@@ -15,6 +15,9 @@ import (
 // commit date matches the manifest.
 func Fetch(m Manifest, root string) error {
 	for _, s := range m.Sources {
+		if s.LocalPath != "" {
+			continue
+		}
 		dir := filepath.Join(root, s.ID)
 		if err := os.RemoveAll(dir); err != nil {
 			return err

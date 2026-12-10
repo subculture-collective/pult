@@ -33,7 +33,8 @@ type Source struct {
 	Revision string `json:"revision"`
 	Date     string `json:"date"`
 	// Paths are the sparse-checkout patterns Fetch checks out.
-	Paths []string `json:"paths"`
+	Paths     []string `json:"paths"`
+	LocalPath string   `json:"local_path,omitempty"`
 }
 
 // Manifest lists the sources a build reads.
@@ -44,7 +45,8 @@ type Manifest struct {
 // sourceOrder is the import order. A theme whose ID is already taken by an
 // earlier source gets the source ID as a suffix, and among identical color
 // sets the earliest theme is the one the others duplicate.
-var sourceOrder = []string{"catppuccin", "catppuccin-ports", "dracula", "tinted", "mbadolato", "gogh"}
+var requiredSourceOrder = []string{"catppuccin", "catppuccin-ports", "dracula", "tinted", "mbadolato", "gogh"}
+var sourceOrder = append(slices.Clone(requiredSourceOrder), "homelab")
 
 var importers = map[string]importer{
 	"catppuccin":       importCatppuccin,
@@ -53,6 +55,7 @@ var importers = map[string]importer{
 	"tinted":           importTinted,
 	"mbadolato":        importMbadolato,
 	"gogh":             importGogh,
+	"homelab":          importHomelab,
 }
 
 // ReadManifest reads a sources manifest (catalog/sources.json).
@@ -88,9 +91,9 @@ type theme struct {
 	Prov         map[color.Role]string
 }
 
-// Build imports every source from root/<id>, a checkout at the manifest
-// revision, and writes catalog.db, zstd-compressed, to w. Two builds from
-// the same checkouts write the same bytes.
+// Build imports every source from root/<id>, checked out or staged at the
+// manifest revision, and writes catalog.db, zstd-compressed, to w. Two builds
+// from the same source files write the same bytes.
 func Build(m Manifest, root string, w io.Writer) (Stats, error) {
 	srcs := map[string]Source{}
 	for _, s := range m.Sources {
@@ -105,8 +108,12 @@ func Build(m Manifest, root string, w io.Writer) (Stats, error) {
 	var themes []*theme
 	var ports []Port
 	for _, id := range sourceOrder {
-		if _, ok := srcs[id]; !ok {
+		_, ok := srcs[id]
+		if !ok && slices.Contains(requiredSourceOrder, id) {
 			return Stats{}, fmt.Errorf("catalog: manifest has no %s source", id)
+		}
+		if !ok {
+			continue
 		}
 		ts, ps, err := importers[id](os.DirFS(filepath.Join(root, id)))
 		if err != nil {
@@ -444,7 +451,10 @@ func fill(db *sql.DB, srcs map[string]Source, themes []*theme, ports []Port) err
 	exec(schemaSQL)
 	builtAt := ""
 	for _, id := range sourceOrder {
-		s := srcs[id]
+		s, ok := srcs[id]
+		if !ok {
+			continue
+		}
 		exec("INSERT INTO sources VALUES (?, ?, ?, ?)", s.ID, s.URL, s.Revision, s.Date)
 		d, _ := time.Parse(time.RFC3339, s.Date)
 		builtAt = max(builtAt, d.UTC().Format(time.RFC3339))

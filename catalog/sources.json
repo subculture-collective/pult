@@ -41,6 +41,13 @@
       "revision": "3277da1a295142cd8664e0657c5a3c2a44cc520a",
       "date": "2026-10-23T14:29:17Z",
       "paths": ["/themes/"]
+    },
+    {
+      "id": "homelab",
+      "url": "https://github.com/subculture-collective/pult/tree/main/themes/homelab",
+      "revision": "host-palettes-v1",
+      "date": "2026-12-10T00:00:00Z",
+      "local_path": "../themes/homelab"
     }
   ]
 }

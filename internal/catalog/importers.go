@@ -38,6 +38,7 @@ type importer func(fsys fs.FS) ([]imported, []Port, error)
 const (
 	official = "official"
 	base24   = "base24" // mapped from Base16 or Base24 slots
+	custom   = "custom" // supplied by a local palette source
 	derived  = "derived"
 )
 
@@ -384,6 +385,64 @@ func parseGogh(fsys fs.FS, file string) (p color.Palette, name, author string, e
 		}
 	}
 	return p, orDefault(str("name"), strings.TrimSuffix(path.Base(file), ".yml")), str("author"), nil
+}
+
+// importHomelab reads the host-named Pult palettes stored with this project.
+// They are local source files, so Fetch does not clone a separate repository.
+func importHomelab(fsys fs.FS) ([]imported, []Port, error) {
+	files, err := fs.Glob(fsys, "*.json")
+	if err != nil {
+		return nil, nil, err
+	}
+	if len(files) == 0 {
+		return nil, nil, fmt.Errorf("no host palette JSON files")
+	}
+	var out []imported
+	for _, file := range files {
+		data, err := fs.ReadFile(fsys, file)
+		if err != nil {
+			return nil, nil, err
+		}
+		var source struct {
+			Schema int `json:"schema"`
+			Theme  struct {
+				ID         string `json:"id"`
+				Name       string `json:"name"`
+				Author     string `json:"author"`
+				License    string `json:"license"`
+				Appearance string `json:"appearance"`
+			} `json:"theme"`
+			Colors map[string]string `json:"colors"`
+		}
+		if err := json.Unmarshal(data, &source); err != nil {
+			return nil, nil, fmt.Errorf("%s: %w", file, err)
+		}
+		if source.Schema != 1 || source.Theme.Name == "" || source.Theme.ID != slug(source.Theme.Name) {
+			return nil, nil, fmt.Errorf("%s: expected schema 1 and an ID matching the theme name", file)
+		}
+		if source.Theme.License == "" {
+			return nil, nil, fmt.Errorf("%s: theme license is required", file)
+		}
+		p := color.Palette{}
+		for name, value := range source.Colors {
+			r := color.Role(name)
+			if !r.Valid() {
+				return nil, nil, fmt.Errorf("%s: unknown color role %q", file, name)
+			}
+			if err := setHex(p, r, value); err != nil {
+				return nil, nil, fmt.Errorf("%s: %w", file, err)
+			}
+		}
+		if err := needTerminal(p, file); err != nil {
+			return nil, nil, err
+		}
+		out = append(out, imported{
+			Name: source.Theme.Name, Family: "homelab", Author: source.Theme.Author,
+			SourcePath: path.Join("themes", "homelab", file), License: source.Theme.License,
+			Colors: p, Provenance: custom,
+		})
+	}
+	return out, nil, nil
 }
 
 func setHex(p color.Palette, r color.Role, hex string) error {
