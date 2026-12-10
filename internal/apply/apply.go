@@ -282,7 +282,7 @@ func (o Options) planEdits(ap *AppPlan, th Theme) error {
 		}
 		rendered = []byte(out)
 	}
-	ap.ThemeFile = o.themeFile(ap)
+	ap.ThemeFile = o.themeFile(ap, th.Slug)
 	var newCfg []byte
 	switch in.Method {
 	case registry.Include:
@@ -304,7 +304,7 @@ func (o Options) planEdits(ap *AppPlan, th Theme) error {
 	case registry.Owned, registry.Port:
 		newCfg = cfg
 		if in.Select != nil {
-			newCfg, err = set(in.Select.Format, cfg, in.Select.Set)
+			newCfg, err = set(in.Select.Format, cfg, themeValues(in.Select.Set, th.Slug))
 		}
 	case registry.Keys:
 		switch in.Format {
@@ -332,7 +332,7 @@ func (o Options) planEdits(ap *AppPlan, th Theme) error {
 			// ownership of every asset as well as its selector config.
 			files := append([]registry.TemplateFile{{Template: in.Template, Target: in.Target}}, in.ExtraFiles...)
 			for _, file := range files {
-				path := filepath.Join(filepath.Dir(ap.Config), filepath.FromSlash(file.Target))
+				path := filepath.Join(filepath.Dir(ap.Config), filepath.FromSlash(themeTarget(file.Target, th.Slug)))
 				if path == ap.Config {
 					return fmt.Errorf("owned asset overlaps selector config %s", path)
 				}
@@ -418,15 +418,46 @@ func (ap *AppPlan) add(e changes.Edit, before []byte) {
 }
 
 // themeFile is the file Pult owns for the app's integration, or ""
-// for methods that only edit the config.
-func (o Options) themeFile(ap *AppPlan) string {
+// for methods that only edit the config. A {theme} placeholder in an
+// owned or port target expands to the applied theme's slug, so each
+// applied theme gets its own file (btop themes, say) instead of one
+// shared file overwritten on every apply; files from earlier applies
+// stay on disk and selectable in the app, and stay in the change
+// record too, so uninstall removes every theme file Pult created.
+func (o Options) themeFile(ap *AppPlan, slug string) string {
 	switch in := ap.Integration; in.Method {
 	case registry.Include:
 		return o.ownedFile(ap.Config, in.OwnedFile)
 	case registry.Owned, registry.Port:
-		return filepath.Join(filepath.Dir(ap.Config), filepath.FromSlash(in.Target))
+		return filepath.Join(filepath.Dir(ap.Config), filepath.FromSlash(themeTarget(in.Target, slug)))
 	}
 	return ""
+}
+
+// themeTarget expands {theme} in an owned target to the theme's slug.
+func themeTarget(target, slug string) string {
+	return strings.ReplaceAll(target, "{theme}", slugOrPult(slug))
+}
+
+// themeValues copies a select set with {theme} expanded in string values.
+func themeValues(set map[string]any, slug string) map[string]any {
+	out := make(map[string]any, len(set))
+	for k, v := range set {
+		if s, ok := v.(string); ok {
+			v = strings.ReplaceAll(s, "{theme}", slugOrPult(slug))
+		}
+		out[k] = v
+	}
+	return out
+}
+
+// slugOrPult guards {theme} expansion against a slug that would escape
+// the themes directory or inject a further placeholder.
+func slugOrPult(slug string) string {
+	if slug == "" || slug == "." || slug == ".." || strings.ContainsAny(slug, "/\\{}") {
+		return "pult"
+	}
+	return slug
 }
 
 // fetchPort returns a port's file for a theme: from the cache if it holds
@@ -537,8 +568,8 @@ func Upgrades(o Options) ([]Upgrade, error) {
 			u.NowIntegration = describe(ap.Integration)
 		}
 		if u.NowIntegration == u.WasIntegration && ap.Entry.Validate != nil {
-			ap.ThemeFile = o.themeFile(&ap)
-			argv := substitute(ap.Entry.Validate.Argv, ap)
+			ap.ThemeFile = o.themeFile(&ap, o.Meta.Theme)
+			argv := o.resolveCommand(substitute(ap.Entry.Validate.Argv, ap), ap.Entry)
 			u.Validated = true
 			if b, err := o.Sys.Run(argv); err != nil {
 				u.ValidateErr = fmt.Errorf("%s: %w: %s", strings.Join(argv, " "), err, strings.TrimSpace(string(b)))
@@ -664,14 +695,13 @@ func (o Options) installed(e registry.Entry) bool {
 		if _, err := o.Sys.LookPath(b); err == nil {
 			return true
 		}
+		if o.macBinary(b, e) != "" {
+			return true
+		}
 	}
 	if o.Platform == registry.MacOS {
 		for _, app := range e.Detect.MacOSApps {
-			dirs := []string{filepath.Join(o.Home, "Applications")}
-			for _, d := range []string{"/Applications", "/Applications/Utilities", "/System/Applications", "/System/Applications/Utilities"} {
-				dirs = append(dirs, filepath.Join("/", o.Root, d))
-			}
-			for _, dir := range dirs {
+			for _, dir := range o.macAppDirs() {
 				if fi, err := os.Stat(filepath.Join(dir, app)); err == nil && fi.IsDir() {
 					return true
 				}
@@ -679,6 +709,69 @@ func (o Options) installed(e registry.Entry) bool {
 		}
 	}
 	return false
+}
+
+// macAppDirs are the directories .app bundles are looked for in.
+func (o Options) macAppDirs() []string {
+	dirs := []string{filepath.Join(o.Home, "Applications")}
+	for _, d := range []string{"/Applications", "/Applications/Utilities", "/System/Applications", "/System/Applications/Utilities"} {
+		dirs = append(dirs, filepath.Join("/", o.Root, d))
+	}
+	return dirs
+}
+
+// macBinary finds name where a login shell would but this process's PATH
+// need not: Homebrew's bin directories, and the entry's .app bundles
+// (Contents/MacOS holds the executable, sometimes under a different
+// case, Code for code). A GUI terminal's PATH usually has none of these,
+// and an SSH session's has no Homebrew at all, which would otherwise
+// hide apps such as kitty and btop installed only there. It returns ""
+// off macOS or when nothing is found.
+func (o Options) macBinary(name string, e registry.Entry) string {
+	if o.Platform != registry.MacOS || strings.ContainsRune(name, '/') {
+		return ""
+	}
+	for _, d := range []string{"/opt/homebrew/bin", "/usr/local/bin"} {
+		p := filepath.Join("/", o.Root, d, name)
+		if fi, err := os.Stat(p); err == nil && !fi.IsDir() {
+			return p
+		}
+	}
+	for _, app := range e.Detect.MacOSApps {
+		for _, dir := range o.macAppDirs() {
+			macDir := filepath.Join(dir, app, "Contents", "MacOS")
+			entries, err := os.ReadDir(macDir)
+			if err != nil {
+				continue
+			}
+			for _, entry := range entries {
+				if entry.IsDir() || !strings.EqualFold(entry.Name(), name) {
+					continue
+				}
+				return filepath.Join(macDir, entry.Name())
+			}
+		}
+	}
+	return ""
+}
+
+// resolveCommand rewrites a bare command name to its macBinary path when
+// PATH cannot find it, so version probes, validators and reloads run the
+// installed program instead of failing with "not found". Names PATH can
+// find, and names nobody can find, are left as written.
+func (o Options) resolveCommand(argv []string, e registry.Entry) []string {
+	if len(argv) == 0 || strings.ContainsRune(argv[0], '/') {
+		return argv
+	}
+	if _, err := o.Sys.LookPath(argv[0]); err == nil {
+		return argv
+	}
+	if p := o.macBinary(argv[0], e); p != "" {
+		out := slices.Clone(argv)
+		out[0] = p
+		return out
+	}
+	return argv
 }
 
 func (o Options) version(e registry.Entry) string {
@@ -697,6 +790,7 @@ func (o Options) version(e registry.Entry) string {
 			}
 		}
 	}
+	argv = o.resolveCommand(argv, e)
 	out, err := o.Sys.Run(argv)
 	if err != nil {
 		return ""
@@ -802,7 +896,7 @@ func Execute(o Options, p *Plan) (*Result, error) {
 		if !ok || ap.Entry.Validate == nil {
 			return nil
 		}
-		argv := substitute(ap.Entry.Validate.Argv, ap)
+		argv := o.resolveCommand(substitute(ap.Entry.Validate.Argv, ap), ap.Entry)
 		if out, err := o.Sys.Run(argv); err != nil {
 			return fmt.Errorf("%s: %s: %w: %s", app, strings.Join(argv, " "), err, strings.TrimSpace(string(out)))
 		}
@@ -850,7 +944,7 @@ func (o Options) reload(ap AppPlan) []CommandResult {
 		if r.When == "running" && (len(ap.Entry.Detect.Binaries) == 0 || !o.Sys.Running(ap.Entry.Detect.Binaries[0])) {
 			continue
 		}
-		argv := substitute(r.Argv, ap)
+		argv := o.resolveCommand(substitute(r.Argv, ap), ap.Entry)
 		b, err := o.Sys.Run(argv)
 		out = append(out, CommandResult{App: ap.ID, Argv: argv, Output: string(b), Err: err})
 	}

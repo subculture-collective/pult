@@ -169,7 +169,7 @@ func TestApplyDryRunThenApplyThenUninstall(t *testing.T) {
 	if code != 0 || !strings.Contains(out, "Applied Catppuccin Mocha: 4 file(s) changed") {
 		t.Fatalf("apply (%d):\n%s", code, out)
 	}
-	if !strings.HasSuffix(f.read(".config/kitty/kitty.conf"), "include pult.conf\n") || !strings.Contains(f.read(".config/btop/btop.conf"), "pult") {
+	if !strings.HasSuffix(f.read(".config/kitty/kitty.conf"), "include pult.conf\n") || !strings.Contains(f.read(".config/btop/btop.conf"), "catppuccin-mocha") {
 		t.Error("configs not themed")
 	}
 	out, _ = f.run("", "doctor")

@@ -264,10 +264,10 @@ func TestApplyAndUninstallAllApps(t *testing.T) {
 	if !strings.Contains(w.read(".config/yazi/flavors/pult.yazi/flavor.toml"), "[mgr]") {
 		t.Error("yazi flavor not rendered")
 	}
-	if got := w.read(".config/btop/btop.conf"); got != "color_theme = \"pult\"\ntheme_background = True\n" {
+	if got := w.read(".config/btop/btop.conf"); got != "color_theme = \"catppuccin-mocha\"\ntheme_background = True\n" {
 		t.Errorf("btop.conf = %q", got)
 	}
-	if !strings.Contains(w.read(".config/btop/themes/pult.theme"), `theme[main_bg]="#1e1e2e"`) {
+	if !strings.Contains(w.read(".config/btop/themes/catppuccin-mocha.theme"), `theme[main_bg]="#1e1e2e"`) {
 		t.Error("btop theme not rendered")
 	}
 
@@ -383,7 +383,7 @@ func TestValidationFailureKeepsOtherApps(t *testing.T) {
 	if w.sys.ranCommand("pkill", "-USR1", "-x", "kitty") {
 		t.Error("kitty reloaded after failing validation")
 	}
-	if !strings.Contains(w.read(".config/btop/btop.conf"), "pult") {
+	if !strings.Contains(w.read(".config/btop/btop.conf"), "catppuccin-mocha") {
 		t.Error("btop lost its change")
 	}
 }
@@ -750,6 +750,101 @@ func TestPreserveStarshipColorsRecoversDormantNames(t *testing.T) {
 	}
 }
 
+// TestBtopPerThemeFiles: each applied theme gets its own btop theme file,
+// selected by name, and earlier files stay behind when the theme switches.
+// Every file Pult created stays in the change record, so uninstall removes
+// them all and restores the config.
+func TestBtopPerThemeFiles(t *testing.T) {
+	w := newWorld(t, nil)
+	w.opts.Wants = func(app string) bool { return app == "btop" }
+	apply := func(th Theme) {
+		t.Helper()
+		plan, err := Prepare(w.opts, th)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Execute(w.opts, plan); err != nil {
+			t.Fatal(err)
+		}
+	}
+	apply(mocha(t))
+	first := w.read(".config/btop/themes/catppuccin-mocha.theme")
+	if got := w.read(".config/btop/btop.conf"); !strings.Contains(got, `color_theme = "catppuccin-mocha"`) {
+		t.Errorf("btop.conf after first apply = %q", got)
+	}
+	other := mocha(t)
+	other.Slug = "dracula"
+	other.Name = "Dracula"
+	other.Palette[color.Background] = color.MustHex("#282a36")
+	other.Palette[color.Base] = color.MustHex("#282a36")
+	apply(other)
+	if got := w.read(".config/btop/themes/catppuccin-mocha.theme"); got != first {
+		t.Errorf("switching themes rewrote the first btop theme:\n%s", got)
+	}
+	if got := w.read(".config/btop/themes/dracula.theme"); !strings.Contains(got, `theme[main_bg]="#282a36"`) {
+		t.Errorf("dracula btop theme = %q", got)
+	}
+	if got := w.read(".config/btop/btop.conf"); !strings.Contains(got, `color_theme = "dracula"`) {
+		t.Errorf("btop.conf after switch = %q", got)
+	}
+	if _, _, err := Uninstall(w.opts, false); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"dracula.theme", "catppuccin-mocha.theme"} {
+		if _, err := os.Stat(filepath.Join(w.home, ".config/btop/themes", name)); !os.IsNotExist(err) {
+			t.Errorf("uninstall left the %s theme file", name)
+		}
+	}
+	if got := w.read(".config/btop/btop.conf"); got != "color_theme = \"Default\"\ntheme_background = True\n" {
+		t.Errorf("btop.conf after uninstall = %q", got)
+	}
+}
+
+// TestMacBinaryFallback: on macOS a binary missing from PATH is found in
+// Homebrew's bin or in its .app bundle, and commands are rewritten to the
+// full path; a binary PATH can find is left alone.
+func TestMacBinaryFallback(t *testing.T) {
+	w := newWorld(t, nil)
+	w.opts.Platform = registry.MacOS
+	root := w.t.TempDir()
+	w.opts.Root = root
+	kittyBin := filepath.Join(w.home, "Applications/kitty.app/Contents/MacOS/kitty")
+	if err := os.MkdirAll(filepath.Dir(kittyBin), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(kittyBin, []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	brewBin := filepath.Join(root, "opt/homebrew/bin/btop")
+	if err := os.MkdirAll(filepath.Dir(brewBin), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(brewBin, []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	kitty, _ := w.opts.Registry.Get("kitty")
+	btop, _ := w.opts.Registry.Get("btop")
+	delete(w.sys.versions, "kitty")
+	delete(w.sys.versions, "btop")
+	if got := w.opts.resolveCommand([]string{"kitty", "+runpy", "x"}, kitty); got[0] != kittyBin {
+		t.Errorf("kitty argv = %v, want %s first", got, kittyBin)
+	}
+	if got := w.opts.resolveCommand([]string{"btop", "--version"}, btop); got[0] != brewBin {
+		t.Errorf("btop argv = %v, want %s first", got, brewBin)
+	}
+	// With the fake PATH answering, names are left as written.
+	w.sys.versions["kitty"] = "kitty 0.49.2"
+	if got := w.opts.resolveCommand([]string{"kitty", "--version"}, kitty); got[0] != "kitty" {
+		t.Errorf("PATH-found kitty argv = %v, want unchanged", got)
+	}
+	if !w.opts.installed(btop) {
+		t.Error("btop not detected via Homebrew fallback")
+	}
+	if !w.opts.installed(kitty) {
+		t.Error("kitty not detected via .app bundle fallback")
+	}
+}
+
 // TestTerminalApp: the profile file is written where the entry's comment
 // tells the user to import it from, and uninstall removes it.
 func TestTerminalApp(t *testing.T) {
@@ -898,7 +993,7 @@ func TestByteOrderMark(t *testing.T) {
 	if got := w.read(".config/kitty/kitty.conf"); got != "\ufefffont_size 12\ninclude pult.conf\n" {
 		t.Errorf("kitty.conf = %q", got)
 	}
-	if got := w.read(".config/btop/btop.conf"); got != "\ufeffcolor_theme = \"pult\"\n" {
+	if got := w.read(".config/btop/btop.conf"); got != "\ufeffcolor_theme = \"catppuccin-mocha\"\n" {
 		t.Errorf("btop.conf = %q", got)
 	}
 }

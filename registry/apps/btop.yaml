@@ -2,6 +2,11 @@
 # bold around the number) and the color_theme setting. The SIGUSR2 reload is
 # the one omarchy-restart-btop uses. btop has no validate command. There is
 # no dracula/btop repository.
+#
+# Each applied theme gets its own file, themes/{theme}.theme, selected by
+# name, so themes applied earlier stay selectable in btop instead of being
+# overwritten. Every file stays in the change record, so uninstall removes
+# them all and restores color_theme.
 schema: 1
 id: btop
 name: btop
@@ -32,16 +37,16 @@ integrations:
       catppuccin-frappe: { path: themes/catppuccin_frappe.theme, sha256: 1689b67c1c6ce2f4985a0047fad6535acecf7872c21963785fa749868a01a2c9 }
       catppuccin-macchiato: { path: themes/catppuccin_macchiato.theme, sha256: f8b18ccb217bd4ebc184806a91d49a12cb312b9cf37d8ba23322653a78ac8850 }
       catppuccin-mocha: { path: themes/catppuccin_mocha.theme, sha256: 4c7469ab9bda282c1ff606aca37c9c0b84cd0cb66d041e4e7e1fed39791f4644 }
-    target: themes/pult.theme
+    target: themes/{theme}.theme
     select:
       format: ini
-      set: { color_theme: pult }
+      set: { color_theme: "{theme}" }
   - method: owned
     template: btop/pult.theme.mustache
-    target: themes/pult.theme
+    target: themes/{theme}.theme
     select:
       format: ini
-      set: { color_theme: pult }
+      set: { color_theme: "{theme}" }
   # btop's built-in TTY theme uses the terminal's 16 colors.
   - method: ansi
     format: ini

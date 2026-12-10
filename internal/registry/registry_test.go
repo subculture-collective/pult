@@ -155,6 +155,15 @@ func TestBuiltinEntryErrors(t *testing.T) {
 		{name: "JSON selector pointer", edit: func(m map[string]any) {
 			m["integrations"] = []any{map[string]any{"method": "owned", "template": "demo/t.mustache", "target": "theme.css", "select": map[string]any{"format": "json", "set": map[string]any{"/cssTheme": "Pult"}}}}
 		}},
+		{name: "theme placeholder in target and select", edit: func(m map[string]any) {
+			m["integrations"] = []any{map[string]any{"method": "owned", "template": "demo/t.mustache", "target": "themes/{theme}.theme", "select": map[string]any{"format": "ini", "set": map[string]any{"color_theme": "{theme}"}}}}
+		}},
+		{name: "unknown placeholder in target", edit: func(m map[string]any) {
+			m["integrations"] = []any{map[string]any{"method": "owned", "template": "demo/t.mustache", "target": "themes/{bogus}.theme"}}
+		}, errHas: "{bogus} is not allowed"},
+		{name: "command placeholder in select", edit: func(m map[string]any) {
+			m["integrations"] = []any{map[string]any{"method": "owned", "template": "demo/t.mustache", "target": "theme.css", "select": map[string]any{"format": "ini", "set": map[string]any{"color_theme": "{config}"}}}}
+		}, errHas: "{config} is not allowed"},
 		{name: "JSON selector rejects dotted path", edit: func(m map[string]any) {
 			m["integrations"] = []any{map[string]any{"method": "owned", "template": "demo/t.mustache", "target": "theme.css", "select": map[string]any{"format": "json", "set": map[string]any{"cssTheme": "Pult"}}}}
 		}, errHas: "cssTheme"},

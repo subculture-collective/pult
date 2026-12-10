@@ -379,11 +379,20 @@ func (e Entry) check() error {
 	}
 	for i, in := range e.Integrations {
 		targets := map[string]bool{in.Target: true}
+		errs = append(errs, checkPlaceholders(fmt.Sprintf("integrations[%d].target", i), []string{in.Target}, []string{"{theme}"})...)
 		for _, file := range in.ExtraFiles {
 			if targets[file.Target] {
 				errs = append(errs, fmt.Errorf("integrations[%d]: duplicate owned target %q", i, file.Target))
 			}
 			targets[file.Target] = true
+			errs = append(errs, checkPlaceholders(fmt.Sprintf("integrations[%d].extra_files.target", i), []string{file.Target}, []string{"{theme}"})...)
+		}
+		if in.Select != nil {
+			for key, value := range in.Select.Set {
+				if s, ok := value.(string); ok {
+					errs = append(errs, checkPlaceholders(fmt.Sprintf("integrations[%d].select.set.%s", i, key), []string{s}, []string{"{theme}"})...)
+				}
+			}
 		}
 		if _, err := ParseRange(in.Versions); err != nil {
 			errs = append(errs, fmt.Errorf("integrations[%d].versions: %w", i, err))
