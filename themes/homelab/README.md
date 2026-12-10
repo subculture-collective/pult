@@ -14,12 +14,21 @@ homelab` or apply one directly, such as `pult apply dozor`.
 | `sputnik.json` | `sputnik` | Sputnik | `omarchy` |
 | `soyuz.json` | `soyuz` | Soyuz | `kvant-soyuz` |
 
-Starship defines named prompt colors, not a complete terminal ANSI palette.
-The files map those names into Pult's required ANSI slots: black, red, green,
-yellow, blue, magenta, cyan and foreground fill ANSI 0–7; dim fills ANSI 8;
-available named bright/accent colors fill ANSI 9–14; foreground fills ANSI 15.
-The background and foreground use the host palette's `color_bg0` and
-`color_fg1`. Pult derives its other color roles from those values.
+Starship defines named prompt colors, not a complete terminal palette, so
+each file expands the host palette's `color_*` names into Pult roles by
+name: `color_bg0` is base/background, `color_bg1` mantle, `color_black`
+crust and ANSI 0, `color_pane` surface0, `color_bg3` surface1, `color_dim`
+overlay1 and ANSI 8, and `color_fg1` text/foreground and ANSI 7/15. The
+accent names map the same way: red, green, yellow and blue keep their
+names, `color_aqua` is teal and ANSI 6, `color_orange` is peach and
+ANSI 11, `color_purple` is mauve and ANSI 13, green and magenta fill their
+ANSI slots, and `color_pink` is the pink role and ANSI 9 — except on
+Soyuz, where `color_pink` duplicates `color_purple`, so the pink role
+takes `color_magenta` instead. ANSI 10 is `color_green_bright`.
+Roles no prompt name covers (flamingo, maroon, sky, sapphire, lavender,
+rosewater, surface2, overlay0/2 and the subtexts) are derived by Pult from
+these anchored values, so apps such as btop, which theme by role, use the
+prompt's own colours for the roles they share rather than guesses.
 
 The catalog build imports the JSON files from this directory. For example:
 
