@@ -16,7 +16,7 @@ The catalog is a SQLite database built in CI from pinned upstream theme sources 
 | `gogh` | [Gogh-Co/Gogh](https://github.com/Gogh-Co/Gogh) | `themes/*.yml`: 1,251 themes | MIT OR Apache-2.0, the repository licence |
 | `homelab` | [Pult host palettes](../../themes/homelab/) | Local `*.json` palette files, staged by `cmd/catalog-build` | MIT |
 
-Upstream counts were taken on 2026-11-06. The homelab source adds the host-named palettes listed in its README. The 2021 `PatrickFanella/Terminal-Color-Schemes` fork is not used. Dracula's ~500 port repositories are not imported yet: listing them needs the GitHub API, and M1 only needs the ports in the registry entries.
+Upstream counts were taken on 2026-11-06. The homelab source adds the palettes listed in its README. The 2021 `PatrickFanella/Terminal-Color-Schemes` fork is not used. Dracula's ~500 port repositories are not imported yet: listing them needs the GitHub API, and M1 only needs the ports in the registry entries.
 
 ### Licences
 

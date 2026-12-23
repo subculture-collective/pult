@@ -141,30 +141,30 @@ func TestBuildHomelabTheme(t *testing.T) {
 		t.Fatal(err)
 	}
 	db := openCatalogBytes(t, out.Bytes())
-	i, err := db.Info("dozor")
+	i, err := db.Info("alpha")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if i.Name != "Dozor" || i.Family != "homelab" || i.Author != "Onnwee" || i.License != "MIT" || !i.Bundled || i.Appearance != "dark" {
+	if i.Name != "Alpha" || i.Family != "homelab" || i.Author != "Onnwee" || i.License != "MIT" || !i.Bundled || i.Appearance != "dark" {
 		t.Errorf("homelab theme info = %+v", i)
 	}
-	p, err := db.Palette("dozor")
+	p, err := db.Palette("alpha")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if p[color.ANSI1].Hex() != "#ff5555" || p[color.Background].Hex() != "#1a1b23" {
-		t.Errorf("Dozor palette: ANSI1=%s background=%s", p[color.ANSI1].Hex(), p[color.Background].Hex())
+		t.Errorf("Alpha palette: ANSI1=%s background=%s", p[color.ANSI1].Hex(), p[color.Background].Hex())
 	}
-	if got := query(t, db.db, "SELECT provenance FROM colors WHERE theme_id = 'dozor' AND role = 'ansi1'"); len(got) != 1 || got[0][0] != "custom" {
-		t.Errorf("Dozor ANSI provenance = %v", got)
+	if got := query(t, db.db, "SELECT provenance FROM colors WHERE theme_id = 'alpha' AND role = 'ansi1'"); len(got) != 1 || got[0][0] != "custom" {
+		t.Errorf("Alpha ANSI provenance = %v", got)
 	}
-	if got := query(t, db.db, "SELECT provenance FROM colors WHERE theme_id = 'dozor' AND role = 'mauve'"); len(got) != 1 || got[0][0] != "derived" {
-		t.Errorf("Dozor derived role provenance = %v", got)
+	if got := query(t, db.db, "SELECT provenance FROM colors WHERE theme_id = 'alpha' AND role = 'mauve'"); len(got) != 1 || got[0][0] != "derived" {
+		t.Errorf("Alpha derived role provenance = %v", got)
 	}
 	if st.Themes != 15 || st.Bundled != 11 {
 		t.Errorf("stats = %+v, want 15 themes and 11 bundled", st)
 	}
-	if found, err := db.Search("homelab", nil, 20); err != nil || !slices.ContainsFunc(found, func(t Info) bool { return t.ID == "dozor" }) {
+	if found, err := db.Search("homelab", nil, 20); err != nil || !slices.ContainsFunc(found, func(t Info) bool { return t.ID == "alpha" }) {
 		t.Errorf("search homelab = %v, err=%v", found, err)
 	}
 }

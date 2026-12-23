@@ -1,4 +1,4 @@
-# Checked on Sputnik with Obsidian 1.15.0, 2026-11-16: dark/light CSS
+# Checked on a Linux workstation with Obsidian 1.15.0, 2026-11-16: dark/light CSS
 # updates live in an isolated vault, and closed-app apply/uninstall restores
 # its settings. App-added preferences are protected by normal undo rules.
 # Obsidian's documented vault theme format was read the same day. The desktop

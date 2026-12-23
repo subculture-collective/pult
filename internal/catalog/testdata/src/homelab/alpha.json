@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "theme": {"id": "dozor", "name": "Dozor", "author": "Onnwee", "license": "MIT", "appearance": "dark"},
+  "theme": {"id": "alpha", "name": "Alpha", "author": "Onnwee", "license": "MIT", "appearance": "dark"},
   "colors": {
     "ansi0": "#111018",
     "ansi1": "#ff5555",

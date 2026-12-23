@@ -1,8 +1,8 @@
 name: macos
 
-# Advisory macOS check on Soyuz, the org's act_runner with the "macos" label
+# Advisory macOS check on the macOS runner, the org's act_runner with the "macos" label
 # (host mode, arm64). It never blocks a merge: template-check is the
-# required check. If Soyuz is offline the job waits in the queue; the
+# required check. If the macOS runner is offline the job waits in the queue; the
 # release checklist asks for a green run on the commit being tagged.
 on:
   push:

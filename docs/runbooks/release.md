@@ -49,13 +49,13 @@ podman run --rm -it docker.io/library/archlinux:latest sh -c '
   pult version && pult search -n 3 catppuccin && pult doctor'
 ```
 
-macOS: `brew install subculture-collective/tap/pult && pult version && pult doctor` on a Mac (Soyuz, with the owner's approval).
+macOS: `brew install subculture-collective/tap/pult && pult version && pult doctor` on a Mac (with the owner's approval).
 
 Tarball: download and unpack `pult-<version>-linux-amd64.tar.gz` and run `./pult version`.
 
 ## Checked so far
 
-2026-11-07, version `0.0.1` built locally on Sputnik:
+2026-11-07, version `0.0.1` built locally on a Linux workstation:
 - two `scripts/dist.sh` runs gave identical checksums;
 - both PKGBUILDs built with `makepkg`, and the source package's `check()` passed all test packages;
 - both packages installed with `pacman -U` into a fresh `archlinux` container, where `pult version`, `search`, `doctor` and `list` ran with the built-in catalog.
@@ -69,8 +69,8 @@ Tarball: download and unpack `pult-<version>-linux-amd64.tar.gz` and run `./pult
 
 With `ARCH_PACKAGE_TOKEN` set (the owner's token, package read and write only), the `arch-repo` workflow on main built 0.1.0 and its upload was accepted as already published (409), so the token has upload rights.
 
-2026-11-12, `v0.3.0` through Go: on Kvant, `go install …/cmd/pult@v0.3.0` built a binary with no catalog, `pult update` installed `bundle-2026.11.08.1` after checking its signature, and `pult search rose` then listed themes.
+2026-11-12, `v0.3.0` through Go: on the development host, `go install …/cmd/pult@v0.3.0` built a binary with no catalog, `pult update` installed `bundle-2026.11.08.1` after checking its signature, and `pult search rose` then listed themes.
 
-2026-11-12, `v0.3.0` on npm: the `npm` workflow published `@subcult/pult` and the four platform packages. The first token failed with `EOTP` because it did not bypass 2FA; the replacement does. On Kvant, `npm install @subcult/pult` from the public registry installed the launcher and `@subcult/pult-linux-x64`, and `pult version` and `pult search` ran with the built-in catalog. The registry served the new version about two minutes after publishing.
+2026-11-12, `v0.3.0` on npm: the `npm` workflow published `@subcult/pult` and the four platform packages. The first token failed with `EOTP` because it did not bypass 2FA; the replacement does. On the development host, `npm install @subcult/pult` from the public registry installed the launcher and `@subcult/pult-linux-x64`, and `pult version` and `pult search` ran with the built-in catalog. The registry served the new version about two minutes after publishing.
 
 Not yet checked: the `arch` and npm steps on a new `v*` tag, and installs from the AUR.
